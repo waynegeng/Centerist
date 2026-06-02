@@ -84,3 +84,20 @@ func PostThreadMessage(threadId uint32, msg uint32, wParam, lParam uintptr) bool
 	r1, _, _ := user32.NewProc("PostThreadMessageW").Call(uintptr(threadId), uintptr(msg), wParam, lParam)
 	return r1 != 0
 }
+
+func SetWindowsHookEx(idHook int, lpfn uintptr, hMod uintptr, dwThreadId uint32) uintptr {
+	r1, _, _ := user32.NewProc("SetWindowsHookExW").Call(
+		uintptr(idHook), lpfn, hMod, uintptr(dwThreadId))
+	return r1
+}
+
+func UnhookWindowsHookEx(hhk uintptr) bool {
+	r1, _, _ := user32.NewProc("UnhookWindowsHookEx").Call(hhk)
+	return r1 != 0
+}
+
+func CallNextHookEx(hhk uintptr, nCode int, wParam uintptr, lParam uintptr) uintptr {
+	r1, _, _ := user32.NewProc("CallNextHookEx").Call(
+		hhk, uintptr(nCode), wParam, lParam)
+	return r1
+}

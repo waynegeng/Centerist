@@ -1,62 +1,34 @@
 # Centerist
 
-A lightweight Windows utility that centers the active window with global hotkeys, or centers it and resizes it to the work area minus a configurable margin.
+A lightweight Windows utility that centers the active window, or scales and centers it proportionally within the screen work area.
+
+Forked from [ahmetb/RectangleWin](https://github.com/ahmetb/RectangleWin).
 
 ## Features
 
-- **Center window**: Keeps the current size and moves the window to the center of the monitor work area.
-- **Center and resize**: Centers the window and sizes it to the work area minus the margin you set.
-
-## Default hotkeys
-
-| Action | Hotkey |
-|--------|--------|
-| Center window | `Alt + C` |
-| Center and resize | `Alt + Enter` |
-
-You can change hotkeys and margin from the tray menu (**Hotkey Settings...**). Changes apply immediately; no restart required.
+- **Center** (`Alt+C`) — keep window size, move to monitor center
+- **Center & Resize** (`Alt+Enter`) — scale proportionally and center
 
 ## Usage
 
-1. Run `Centerist.exe`. An icon appears in the system tray.
-2. Use the hotkeys on the foreground window.
-3. Right-click the tray icon to change hotkeys, toggle run on startup, or quit.
+1. Run `Centerist.exe` — an icon appears in the system tray
+2. Focus any window and press a hotkey
+3. Right-click the tray icon to change hotkeys, scaling preset, startup behavior, or quit
 
-## Configuration
+## Scaling Presets
 
-Settings are stored in `%APPDATA%\Centerist\config.json`:
+| Preset | Screen Coverage |
+|--------|-----------------|
+| Wide | 65% |
+| Medium | 80% |
+| Narrow | 95% |
 
-```json
-{
-  "margin": 50,
-  "hotkeys": {
-    "center": "Alt+C",
-    "centerFixedSize": "Alt+Enter"
-  }
-}
-```
+The window always maintains the screen's aspect ratio and is centered.
 
-Supported modifiers: `Alt`, `Ctrl`, `Shift`, `Win`.  
-Supported keys include `A`–`Z`, `0`–`9`, `F1`–`F12`, `Enter`, `Space`, `Tab`, `Escape`, and arrow keys.
-
-## Build from source
-
-Requires Go 1.17+:
+## Build
 
 ```sh
 go build -ldflags "-H=windowsgui" -o Centerist.exe .
 ```
 
-## Windows installer
-
-With [Inno Setup 6](https://jrsoftware.org/isinfo.php) installed:
-
-```text
-"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss
-```
-
-The installer is written to `dist/Centerist-Setup.exe`.
-
-## License
-
-[GNU General Public License v3.0](LICENSE) (GPL-3.0).
+Requires Go 1.17+.

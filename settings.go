@@ -18,7 +18,6 @@ package main
 import (
 	"fmt"
 	"runtime"
-	"strconv"
 	"sync/atomic"
 	"syscall"
 	"unsafe"
@@ -31,35 +30,64 @@ const (
 	settingsWndClass = "CenteristSettings"
 	wmAppReload      = 0x8000 + 1 // WM_APP + 1
 
-	idBtnSave   = 1001
-	idBtnCancel = 1002
+	idBtnCenter = 1001
+	idBtnFixed  = 1002
+	idBtnSave   = 1003
+	idBtnCancel = 1004
 
-	hotkeyCapturePrompt = "Press shortcut..."
+	WH_KEYBOARD_LL = 13
 )
 
 var (
 	settingsOpenFlag int32
-	hEditCenter      w32.HWND
-	hEditFixed       w32.HWND
-	hEditMargin      w32.HWND
+	hBtnCenter       w32.HWND
+	hBtnFixed        w32.HWND
 
-	settingsWndProcCallback        = syscall.NewCallback(settingsWndProc)
-	hotkeyEditSubclassProcCallback = syscall.NewCallback(hotkeyEditSubclassProc)
+	hHook         uintptr
+	hRecordingBtn w32.HWND
 
-	hotkeyEditOrigProcs = map[w32.HWND]uintptr{}
-	hotkeyEditSavedText string
+	settingsWndProcCallback    = syscall.NewCallback(settingsWndProc)
+	keyboardLLHookProcCallback = syscall.NewCallback(keyboardLLHookProc)
 )
 
-func subclassHotkeyEdit(hwnd w32.HWND) {
-	orig := w32.SetWindowLongPtr(hwnd, w32.GWLP_WNDPROC, hotkeyEditSubclassProcCallback)
-	hotkeyEditOrigProcs[hwnd] = orig
+type kbdllhook struct {
+	vkCode      uint32
+	scanCode    uint32
+	flags       uint32
+	time        uint32
+	dwExtraInfo uintptr
 }
 
-func hotkeyEditOrigProc(hwnd w32.HWND) uintptr {
-	if orig, ok := hotkeyEditOrigProcs[hwnd]; ok {
-		return orig
+func startRecording(btn w32.HWND) {
+	if hHook != 0 {
+		w32ex.UnhookWindowsHookEx(hHook)
 	}
-	return 0
+	hRecordingBtn = btn
+	w32.SetWindowText(btn, "Press shortcut...")
+	inst := uintptr(w32.GetModuleHandle(""))
+	hHook = w32ex.SetWindowsHookEx(WH_KEYBOARD_LL, keyboardLLHookProcCallback, inst, 0)
+	if hHook == 0 {
+		fmt.Printf("warn: SetWindowsHookEx failed: %d\n", w32.GetLastError())
+		w32.SetWindowText(btn, "Failed to record")
+	}
+}
+
+func keyboardLLHookProc(nCode int, wParam uintptr, lParam uintptr) uintptr {
+	if nCode >= 0 && (uint32(wParam) == w32.WM_KEYDOWN || uint32(wParam) == w32.WM_SYSKEYDOWN) {
+		kbd := (*kbdllhook)(unsafe.Add(unsafe.Pointer((*byte)(nil)), int(lParam)))
+		vk := int32(kbd.vkCode)
+		if !isModifierVK(int(vk)) {
+			mod := keyboardMods()
+			if name, ok := formatHotkey(mod, int(vk)); ok {
+				w32.SetWindowText(hRecordingBtn, name)
+			}
+			w32ex.UnhookWindowsHookEx(hHook)
+			hHook = 0
+			hRecordingBtn = 0
+			return 1
+		}
+	}
+	return w32ex.CallNextHookEx(hHook, nCode, wParam, lParam)
 }
 
 func isModifierVK(vk int) bool {
@@ -98,51 +126,6 @@ func keyboardMods() int {
 	return mod
 }
 
-func hotkeyEditSubclassProc(hwnd, msg, wParam, lParam uintptr) uintptr {
-	h := w32.HWND(hwnd)
-	m := uint32(msg)
-	orig := hotkeyEditOrigProc(h)
-
-	switch m {
-	case w32.WM_GETDLGCODE:
-		if lParam != 0 {
-			return w32.DLGC_WANTALLKEYS
-		}
-	case w32.WM_SETFOCUS:
-		hotkeyEditSavedText = w32.GetWindowText(h)
-		if orig != 0 {
-			w32.CallWindowProc(orig, h, m, wParam, lParam)
-		}
-		w32.SetWindowText(h, hotkeyCapturePrompt)
-		return 0
-	case w32.WM_KILLFOCUS:
-		if w32.GetWindowText(h) == hotkeyCapturePrompt {
-			w32.SetWindowText(h, hotkeyEditSavedText)
-		}
-	case w32.WM_KEYDOWN, w32.WM_SYSKEYDOWN:
-		vk := int(wParam)
-		if vk == w32.VK_ESCAPE {
-			w32.SetWindowText(h, hotkeyEditSavedText)
-			return 0
-		}
-		if isModifierVK(vk) {
-			return 0
-		}
-		mod := keyboardMods()
-		if name, ok := formatHotkey(mod, vk); ok {
-			w32.SetWindowText(h, name)
-		}
-		return 0
-	case w32.WM_CHAR:
-		return 0
-	}
-
-	if orig != 0 {
-		return w32.CallWindowProc(orig, h, m, wParam, lParam)
-	}
-	return w32.DefWindowProc(h, m, wParam, lParam)
-}
-
 func showSettingsDialog() {
 	if !atomic.CompareAndSwapInt32(&settingsOpenFlag, 0, 1) {
 		return
@@ -174,7 +157,7 @@ func showSettingsDialog() {
 			"Centerist - Hotkey Settings",
 			0x00C80000,             // WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU
 			0x80000000, 0x80000000, // CW_USEDEFAULT
-			430, 270,
+			430, 260,
 			0, 0, inst, nil,
 		)
 		if hwnd == 0 {
@@ -191,43 +174,32 @@ func showSettingsDialog() {
 			w32.WS_CHILD|w32.WS_VISIBLE, 20, 22, 150, 20, hwnd, 0, inst, nil)
 		setFont(lbl1)
 
-		hEditCenter = w32.CreateWindowExStr(w32.WS_EX_CLIENTEDGE, "EDIT", cfg.Hotkeys.Center,
-			w32.WS_CHILD|w32.WS_VISIBLE|0x00010000, // WS_TABSTOP
-			180, 20, 220, 24, hwnd, 0, inst, nil)
-		setFont(hEditCenter)
-		subclassHotkeyEdit(hEditCenter)
+		hBtnCenter = w32.CreateWindowExStr(0, "BUTTON", cfg.Hotkeys.Center,
+			w32.WS_CHILD|w32.WS_VISIBLE|w32.BS_PUSHBUTTON|w32.WS_TABSTOP,
+			180, 20, 220, 24, hwnd, w32.HMENU(idBtnCenter), inst, nil)
+		setFont(hBtnCenter)
 
 		lbl2 := w32.CreateWindowExStr(0, "STATIC", "Center & Resize:",
 			w32.WS_CHILD|w32.WS_VISIBLE, 20, 57, 150, 20, hwnd, 0, inst, nil)
 		setFont(lbl2)
 
-		hEditFixed = w32.CreateWindowExStr(w32.WS_EX_CLIENTEDGE, "EDIT", cfg.Hotkeys.CenterFixedSize,
-			w32.WS_CHILD|w32.WS_VISIBLE|0x00010000,
-			180, 55, 220, 24, hwnd, 0, inst, nil)
-		setFont(hEditFixed)
-		subclassHotkeyEdit(hEditFixed)
+		hBtnFixed = w32.CreateWindowExStr(0, "BUTTON", cfg.Hotkeys.CenterFixedSize,
+			w32.WS_CHILD|w32.WS_VISIBLE|w32.BS_PUSHBUTTON|w32.WS_TABSTOP,
+			180, 55, 220, 24, hwnd, w32.HMENU(idBtnFixed), inst, nil)
+		setFont(hBtnFixed)
 
-		lblHint := w32.CreateWindowExStr(0, "STATIC", "Click a hotkey field, then press the key combination (Esc to cancel).",
-			w32.WS_CHILD|w32.WS_VISIBLE, 20, 88, 380, 32, hwnd, 0, inst, nil)
+		lblHint := w32.CreateWindowExStr(0, "STATIC", "Click a button, then press the desired key combination.",
+			w32.WS_CHILD|w32.WS_VISIBLE, 20, 88, 380, 48, hwnd, 0, inst, nil)
 		setFont(lblHint)
 
-		lbl3 := w32.CreateWindowExStr(0, "STATIC", "Margin (px):",
-			w32.WS_CHILD|w32.WS_VISIBLE, 20, 128, 150, 20, hwnd, 0, inst, nil)
-		setFont(lbl3)
-
-		hEditMargin = w32.CreateWindowExStr(w32.WS_EX_CLIENTEDGE, "EDIT", strconv.Itoa(int(cfg.Margin)),
-			w32.WS_CHILD|w32.WS_VISIBLE|0x00010000,
-			180, 126, 220, 24, hwnd, 0, inst, nil)
-		setFont(hEditMargin)
-
 		btnSave := w32.CreateWindowExStr(0, "BUTTON", "Save",
-			w32.WS_CHILD|w32.WS_VISIBLE|0x00010000,
-			230, 175, 85, 32, hwnd, w32.HMENU(idBtnSave), inst, nil)
+			w32.WS_CHILD|w32.WS_VISIBLE|w32.BS_PUSHBUTTON|w32.WS_TABSTOP,
+			230, 185, 85, 32, hwnd, w32.HMENU(idBtnSave), inst, nil)
 		setFont(btnSave)
 
 		btnCancel := w32.CreateWindowExStr(0, "BUTTON", "Cancel",
-			w32.WS_CHILD|w32.WS_VISIBLE|0x00010000,
-			325, 175, 85, 32, hwnd, w32.HMENU(idBtnCancel), inst, nil)
+			w32.WS_CHILD|w32.WS_VISIBLE|w32.BS_PUSHBUTTON|w32.WS_TABSTOP,
+			325, 185, 85, 32, hwnd, w32.HMENU(idBtnCancel), inst, nil)
 		setFont(btnCancel)
 
 		w32.ShowWindow(hwnd, w32.SW_SHOW)
@@ -248,12 +220,15 @@ func settingsWndProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 	switch m {
 	case w32.WM_COMMAND:
 		switch int(wParam & 0xFFFF) {
+		case idBtnCenter:
+			startRecording(hBtnCenter)
+		case idBtnFixed:
+			startRecording(hBtnFixed)
 		case idBtnSave:
-			centerStr := w32.GetWindowText(hEditCenter)
-			fixedStr := w32.GetWindowText(hEditFixed)
-			marginStr := w32.GetWindowText(hEditMargin)
+			centerStr := w32.GetWindowText(hBtnCenter)
+			fixedStr := w32.GetWindowText(hBtnFixed)
 
-			if centerStr == hotkeyCapturePrompt || fixedStr == hotkeyCapturePrompt {
+			if centerStr == "Press shortcut..." || fixedStr == "Press shortcut..." {
 				w32.MessageBox(h, "Please set both hotkeys before saving.", "Centerist", w32.MB_ICONWARNING|w32.MB_OK)
 				return 0
 			}
@@ -266,19 +241,18 @@ func settingsWndProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 				w32.MessageBox(h, fmt.Sprintf("Invalid resize hotkey: %v", err), "Centerist", w32.MB_ICONWARNING|w32.MB_OK)
 				return 0
 			}
-			margin, err := strconv.ParseInt(marginStr, 10, 32)
-			if err != nil || margin < 0 {
-				w32.MessageBox(h, "Invalid margin, enter a non-negative integer", "Centerist", w32.MB_ICONWARNING|w32.MB_OK)
-				return 0
-			}
 
 			cfg := Config{
-				Margin: int32(margin),
+				MarginPreset: MarginMedium,
 				Hotkeys: HotkeyConfig{
 					Center:          centerStr,
 					CenterFixedSize: fixedStr,
 				},
 			}
+			if existingCfg, err := loadConfig(); err == nil {
+				cfg.MarginPreset = existingCfg.MarginPreset
+			}
+
 			if err := saveConfig(cfg); err != nil {
 				w32.MessageBox(h, fmt.Sprintf("Failed to save: %v", err), "Centerist", w32.MB_ICONERROR|w32.MB_OK)
 				return 0
@@ -297,6 +271,10 @@ func settingsWndProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 		return 0
 
 	case w32.WM_DESTROY:
+		if hHook != 0 {
+			w32ex.UnhookWindowsHookEx(hHook)
+			hHook = 0
+		}
 		w32.PostQuitMessage(0)
 		return 0
 	}

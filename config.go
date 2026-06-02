@@ -8,19 +8,36 @@ import (
 	"strings"
 )
 
+const (
+	MarginWide   = "wide"
+	MarginMedium = "medium"
+	MarginNarrow = "narrow"
+)
+
 type HotkeyConfig struct {
 	Center          string `json:"center"`
 	CenterFixedSize string `json:"centerFixedSize"`
 }
 
 type Config struct {
-	Margin  int32        `json:"margin"`
-	Hotkeys HotkeyConfig `json:"hotkeys"`
+	MarginPreset string       `json:"marginPreset"`
+	Hotkeys      HotkeyConfig `json:"hotkeys"`
+}
+
+func marginRatio(preset string) float64 {
+	switch preset {
+	case MarginWide:
+		return 0.65
+	case MarginNarrow:
+		return 0.95
+	default:
+		return 0.80
+	}
 }
 
 func defaultConfig() Config {
 	return Config{
-		Margin: 50,
+		MarginPreset: MarginMedium,
 		Hotkeys: HotkeyConfig{
 			Center:          "Alt+C",
 			CenterFixedSize: "Alt+Enter",
@@ -70,7 +87,35 @@ func loadConfig() (Config, error) {
 	if err := json.Unmarshal(data, &cfg); err != nil {
 		return defaultConfig(), fmt.Errorf("failed to parse config: %w", err)
 	}
+
+	if cfg.MarginPreset == "" {
+		legacy := struct {
+			Margin int32 `json:"margin"`
+		}{}
+		if err := json.Unmarshal(data, &legacy); err == nil && legacy.Margin > 0 {
+			cfg.MarginPreset = legacyMarginToPreset(legacy.Margin)
+			if saveErr := saveConfig(cfg); saveErr != nil {
+				fmt.Printf("warn: failed to migrate config: %v\n", saveErr)
+			}
+		}
+	}
+
+	if cfg.MarginPreset == "" {
+		cfg.MarginPreset = MarginMedium
+	}
+
 	return cfg, nil
+}
+
+func legacyMarginToPreset(m int32) string {
+	switch {
+	case m <= 30:
+		return MarginNarrow
+	case m <= 80:
+		return MarginMedium
+	default:
+		return MarginWide
+	}
 }
 
 func saveConfig(cfg Config) error {

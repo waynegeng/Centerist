@@ -52,8 +52,8 @@ func main() {
 	if err != nil {
 		fmt.Printf("warn: config: %v, using defaults\n", err)
 	}
-	fmt.Printf("config: margin=%d, center=%q, centerFixedSize=%q\n",
-		cfg.Margin, cfg.Hotkeys.Center, cfg.Hotkeys.CenterFixedSize)
+	fmt.Printf("config: marginPreset=%s, center=%q, centerFixedSize=%q\n",
+		cfg.MarginPreset, cfg.Hotkeys.Center, cfg.Hotkeys.CenterFixedSize)
 
 	registerHotkeysFromConfig(cfg)
 
@@ -85,7 +85,7 @@ func registerHotkeysFromConfig(cfg Config) {
 		return
 	}
 
-	fixedMarginFunc := centerFixedMargin(cfg.Margin)
+	fixedRatioFunc := centerFixedRatio(marginRatio(cfg.MarginPreset))
 
 	hks := []HotKey{
 		{id: 1, mod: centerMod, vk: centerVK, callback: func() {
@@ -94,7 +94,7 @@ func registerHotkeysFromConfig(cfg Config) {
 			}
 		}},
 		{id: 2, mod: fixedMod, vk: fixedVK, callback: func() {
-			if _, err := resize(w32.GetForegroundWindow(), fixedMarginFunc); err != nil {
+			if _, err := resize(w32.GetForegroundWindow(), fixedRatioFunc); err != nil {
 				fmt.Printf("warn: centerFixedSize: %v\n", err)
 			}
 		}},
@@ -123,8 +123,8 @@ func reloadHotkeys() {
 		fmt.Printf("warn: reload config: %v\n", err)
 		return
 	}
-	fmt.Printf("reloading hotkeys: margin=%d, center=%q, centerFixedSize=%q\n",
-		cfg.Margin, cfg.Hotkeys.Center, cfg.Hotkeys.CenterFixedSize)
+	fmt.Printf("reloading hotkeys: marginPreset=%s, center=%q, centerFixedSize=%q\n",
+		cfg.MarginPreset, cfg.Hotkeys.Center, cfg.Hotkeys.CenterFixedSize)
 	registerHotkeysFromConfig(cfg)
 }
 
@@ -144,13 +144,19 @@ func center(disp, cur w32.RECT) w32.RECT {
 		Bottom: disp.Top + h + cur.Height()}
 }
 
-func centerFixedMargin(margin int32) resizeFunc {
+func centerFixedRatio(ratio float64) resizeFunc {
 	return func(disp, _ w32.RECT) w32.RECT {
+		workW := float64(disp.Width())
+		workH := float64(disp.Height())
+		targetW := int32(workW * ratio)
+		targetH := int32(workH * ratio)
+		left := disp.Left + (disp.Width()-targetW)/2
+		top := disp.Top + (disp.Height()-targetH)/2
 		return w32.RECT{
-			Left:   disp.Left + margin,
-			Top:    disp.Top + margin,
-			Right:  disp.Right - margin,
-			Bottom: disp.Bottom - margin,
+			Left:   left,
+			Top:    top,
+			Right:  left + targetW,
+			Bottom: top + targetH,
 		}
 	}
 }

@@ -21,6 +21,7 @@ import (
 
 	"github.com/getlantern/systray"
 	"github.com/gonutz/w32/v2"
+	"github.com/waynegeng/Centerist/w32ex"
 )
 
 //go:embed assets/tray_icon.ico
@@ -55,6 +56,50 @@ func onReady() {
 	go func() {
 		for range mSettings.ClickedCh {
 			showSettingsDialog()
+		}
+	}()
+
+	systray.AddSeparator()
+
+	cfg, _ := loadConfig()
+	preset := cfg.MarginPreset
+
+	mMargin := systray.AddMenuItem("Margin", "Window size relative to screen")
+	mMarginWide := mMargin.AddSubMenuItemCheckbox("Wide (65%)", "", preset == MarginWide)
+	mMarginMedium := mMargin.AddSubMenuItemCheckbox("Medium (80%)", "", preset == MarginMedium)
+	mMarginNarrow := mMargin.AddSubMenuItemCheckbox("Narrow (95%)", "", preset == MarginNarrow)
+
+	go func() {
+		for range mMarginWide.ClickedCh {
+			mMarginWide.Check()
+			mMarginMedium.Uncheck()
+			mMarginNarrow.Uncheck()
+			cfg, _ := loadConfig()
+			cfg.MarginPreset = MarginWide
+			saveConfig(cfg)
+			w32ex.PostThreadMessage(mainThreadID, wmAppReload, 0, 0)
+		}
+	}()
+	go func() {
+		for range mMarginMedium.ClickedCh {
+			mMarginWide.Uncheck()
+			mMarginMedium.Check()
+			mMarginNarrow.Uncheck()
+			cfg, _ := loadConfig()
+			cfg.MarginPreset = MarginMedium
+			saveConfig(cfg)
+			w32ex.PostThreadMessage(mainThreadID, wmAppReload, 0, 0)
+		}
+	}()
+	go func() {
+		for range mMarginNarrow.ClickedCh {
+			mMarginWide.Uncheck()
+			mMarginMedium.Uncheck()
+			mMarginNarrow.Check()
+			cfg, _ := loadConfig()
+			cfg.MarginPreset = MarginNarrow
+			saveConfig(cfg)
+			w32ex.PostThreadMessage(mainThreadID, wmAppReload, 0, 0)
 		}
 	}()
 
