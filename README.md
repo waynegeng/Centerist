@@ -11,9 +11,18 @@ Forked from [ahmetb/RectangleWin](https://github.com/ahmetb/RectangleWin).
 
 ## Usage
 
-1. Run `Centerist.exe` — an icon appears in the system tray
+1. Download `Centerist.exe` from [Releases](https://github.com/waynegeng/Centerist/releases) into a writable folder and run it — an icon appears in the system tray
 2. Focus any window and press a hotkey
 3. Right-click the tray icon to change hotkeys, scaling preset, startup behavior, or quit
+
+Centerist is portable and requires no installation. Settings are stored in
+`config.json` beside the executable. Move both files together to keep your
+settings. If no portable configuration exists, Centerist imports the previous
+configuration from `%APPDATA%\Centerist\config.json` when available.
+
+The optional **Run on startup** setting registers the current executable path
+for your Windows user. Disable it before moving or deleting the executable,
+then enable it at the new location if needed.
 
 ## Scaling Presets
 

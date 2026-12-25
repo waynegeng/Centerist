@@ -45,7 +45,15 @@ func defaultConfig() Config {
 	}
 }
 
-func configDir() (string, error) {
+func configPath() (string, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return "", fmt.Errorf("cannot determine executable directory: %w", err)
+	}
+	return filepath.Join(filepath.Dir(exe), "config.json"), nil
+}
+
+func legacyConfigPath() (string, error) {
 	appData := os.Getenv("APPDATA")
 	if appData == "" {
 		home, err := os.UserHomeDir()
@@ -54,15 +62,7 @@ func configDir() (string, error) {
 		}
 		appData = filepath.Join(home, "AppData", "Roaming")
 	}
-	return filepath.Join(appData, "Centerist"), nil
-}
-
-func configPath() (string, error) {
-	dir, err := configDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(dir, "config.json"), nil
+	return filepath.Join(appData, "Centerist", "config.json"), nil
 }
 
 func loadConfig() (Config, error) {
@@ -71,19 +71,26 @@ func loadConfig() (Config, error) {
 		return defaultConfig(), err
 	}
 
+	legacyPath, _ := legacyConfigPath()
+	return loadConfigAt(p, legacyPath)
+}
+
+func loadConfigAt(p, legacyPath string) (Config, error) {
 	data, err := os.ReadFile(p)
+	needsSave := os.IsNotExist(err)
+	if needsSave && legacyPath != "" {
+		data, err = os.ReadFile(legacyPath)
+	}
 	if os.IsNotExist(err) {
 		cfg := defaultConfig()
-		if saveErr := saveConfig(cfg); saveErr != nil {
-			fmt.Printf("warn: failed to save default config: %v\n", saveErr)
-		}
-		return cfg, nil
+		return cfg, saveConfigAt(p, cfg)
 	}
 	if err != nil {
 		return defaultConfig(), fmt.Errorf("failed to read config: %w", err)
 	}
 
 	cfg := defaultConfig()
+	cfg.MarginPreset = ""
 	if err := json.Unmarshal(data, &cfg); err != nil {
 		return defaultConfig(), fmt.Errorf("failed to parse config: %w", err)
 	}
@@ -94,14 +101,15 @@ func loadConfig() (Config, error) {
 		}{}
 		if err := json.Unmarshal(data, &legacy); err == nil && legacy.Margin > 0 {
 			cfg.MarginPreset = legacyMarginToPreset(legacy.Margin)
-			if saveErr := saveConfig(cfg); saveErr != nil {
-				fmt.Printf("warn: failed to migrate config: %v\n", saveErr)
-			}
+			needsSave = true
 		}
 	}
 
 	if cfg.MarginPreset == "" {
 		cfg.MarginPreset = MarginMedium
+	}
+	if needsSave {
+		return cfg, saveConfigAt(p, cfg)
 	}
 
 	return cfg, nil
@@ -123,6 +131,10 @@ func saveConfig(cfg Config) error {
 	if err != nil {
 		return err
 	}
+	return saveConfigAt(p, cfg)
+}
+
+func saveConfigAt(p string, cfg Config) error {
 	if err := os.MkdirAll(filepath.Dir(p), 0755); err != nil {
 		return fmt.Errorf("failed to create config dir: %w", err)
 	}
@@ -130,7 +142,23 @@ func saveConfig(cfg Config) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(p, data, 0644)
+	tmp, err := os.CreateTemp(filepath.Dir(p), ".config-*.tmp")
+	if err != nil {
+		return fmt.Errorf("failed to create config file: %w", err)
+	}
+	defer os.Remove(tmp.Name())
+
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		return fmt.Errorf("failed to write config: %w", err)
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("failed to close config: %w", err)
+	}
+	if err := os.Rename(tmp.Name(), p); err != nil {
+		return fmt.Errorf("failed to replace config: %w", err)
+	}
+	return nil
 }
 
 var modNames = map[string]int{

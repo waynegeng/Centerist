@@ -41,16 +41,12 @@ func main() {
 		panic("failed to set DPI aware")
 	}
 
-	autorun, err := AutoRunEnabled()
-	if err != nil {
-		panic(err)
-	}
-	fmt.Printf("autorun enabled=%v\n", autorun)
 	printMonitors()
 
 	cfg, err := loadConfig()
 	if err != nil {
-		fmt.Printf("warn: config: %v, using defaults\n", err)
+		fmt.Printf("warn: config: %v\n", err)
+		showMessageBox(fmt.Sprintf("Could not load or save settings:\n%v\n\nKeep Centerist.exe in a writable folder to save changes.", err))
 	}
 	fmt.Printf("config: marginPreset=%s, center=%q, centerFixedSize=%q\n",
 		cfg.MarginPreset, cfg.Hotkeys.Center, cfg.Hotkeys.CenterFixedSize)
@@ -117,12 +113,12 @@ func registerHotkeysFromConfig(cfg Config) {
 }
 
 func reloadHotkeys() {
-	UnregisterAllHotKeys()
 	cfg, err := loadConfig()
 	if err != nil {
 		fmt.Printf("warn: reload config: %v\n", err)
 		return
 	}
+	UnregisterAllHotKeys()
 	fmt.Printf("reloading hotkeys: marginPreset=%s, center=%q, centerFixedSize=%q\n",
 		cfg.MarginPreset, cfg.Hotkeys.Center, cfg.Hotkeys.CenterFixedSize)
 	registerHotkeysFromConfig(cfg)

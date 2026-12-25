@@ -18,6 +18,7 @@ package main
 import (
 	"errors"
 	"os"
+	"strings"
 
 	"golang.org/x/sys/windows/registry"
 )
@@ -27,12 +28,11 @@ const (
 	regKey      = `SOFTWARE\Microsoft\Windows\CurrentVersion\Run`
 )
 
-func self() string {
-	return os.Args[0]
-}
-
 func AutoRunEnabled() (bool, error) {
 	rk, err := registry.OpenKey(registry.CURRENT_USER, regKey, registry.QUERY_VALUE)
+	if errors.Is(err, registry.ErrNotExist) {
+		return false, nil
+	}
 	if err != nil {
 		return false, err
 	}
@@ -42,11 +42,21 @@ func AutoRunEnabled() (bool, error) {
 	if errors.Is(err, registry.ErrNotExist) || errors.Is(err, registry.ErrUnexpectedType) {
 		return false, nil
 	}
-	return v == self(), err
+	if err != nil {
+		return false, err
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return false, err
+	}
+	return strings.EqualFold(v, exe) || strings.EqualFold(v, `"`+exe+`"`), nil
 }
 
 func AutoRunDisable() error {
-	rk, err := registry.OpenKey(registry.CURRENT_USER, regKey, registry.WRITE)
+	rk, err := registry.OpenKey(registry.CURRENT_USER, regKey, registry.SET_VALUE)
+	if errors.Is(err, registry.ErrNotExist) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
@@ -60,10 +70,14 @@ func AutoRunDisable() error {
 }
 
 func AutoRunEnable() error {
-	rk, err := registry.OpenKey(registry.CURRENT_USER, regKey, registry.WRITE)
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	rk, _, err := registry.CreateKey(registry.CURRENT_USER, regKey, registry.SET_VALUE)
 	if err != nil {
 		return err
 	}
 	defer rk.Close()
-	return rk.SetStringValue(AutoRunName, self())
+	return rk.SetStringValue(AutoRunName, `"`+exe+`"`)
 }
