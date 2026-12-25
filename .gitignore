@@ -6,5 +6,4 @@
 *.syso
 
 dist/
-
-dist/
+/config.json

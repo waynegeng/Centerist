@@ -40,7 +40,7 @@ func onReady() {
 
 	autorun, err := AutoRunEnabled()
 	if err != nil {
-		panic(err)
+		fmt.Printf("warn: autorun: %v\n", err)
 	}
 
 	mRepo := systray.AddMenuItem("Documentation", "")
@@ -69,43 +69,43 @@ func onReady() {
 	mMarginMedium := mMargin.AddSubMenuItemCheckbox("Medium (80%)", "", preset == MarginMedium)
 	mMarginNarrow := mMargin.AddSubMenuItemCheckbox("Narrow (95%)", "", preset == MarginNarrow)
 
+	setMarginPreset := func(preset string, selected *systray.MenuItem) {
+		cfg, _ := loadConfig()
+		cfg.MarginPreset = preset
+		if err := saveConfig(cfg); err != nil {
+			showMessageBox(fmt.Sprintf("Failed to save settings: %v", err))
+			return
+		}
+
+		for _, item := range []*systray.MenuItem{mMarginWide, mMarginMedium, mMarginNarrow} {
+			if item == selected {
+				item.Check()
+			} else {
+				item.Uncheck()
+			}
+		}
+		w32ex.PostThreadMessage(mainThreadID, wmAppReload, 0, 0)
+	}
+
 	go func() {
 		for range mMarginWide.ClickedCh {
-			mMarginWide.Check()
-			mMarginMedium.Uncheck()
-			mMarginNarrow.Uncheck()
-			cfg, _ := loadConfig()
-			cfg.MarginPreset = MarginWide
-			saveConfig(cfg)
-			w32ex.PostThreadMessage(mainThreadID, wmAppReload, 0, 0)
+			setMarginPreset(MarginWide, mMarginWide)
 		}
 	}()
 	go func() {
 		for range mMarginMedium.ClickedCh {
-			mMarginWide.Uncheck()
-			mMarginMedium.Check()
-			mMarginNarrow.Uncheck()
-			cfg, _ := loadConfig()
-			cfg.MarginPreset = MarginMedium
-			saveConfig(cfg)
-			w32ex.PostThreadMessage(mainThreadID, wmAppReload, 0, 0)
+			setMarginPreset(MarginMedium, mMarginMedium)
 		}
 	}()
 	go func() {
 		for range mMarginNarrow.ClickedCh {
-			mMarginWide.Uncheck()
-			mMarginMedium.Uncheck()
-			mMarginNarrow.Check()
-			cfg, _ := loadConfig()
-			cfg.MarginPreset = MarginNarrow
-			saveConfig(cfg)
-			w32ex.PostThreadMessage(mainThreadID, wmAppReload, 0, 0)
+			setMarginPreset(MarginNarrow, mMarginNarrow)
 		}
 	}()
 
 	systray.AddSeparator()
 
-	mAutoRun := systray.AddMenuItemCheckbox("Run on startup", "", autorun)
+	mAutoRun := systray.AddMenuItemCheckbox("Run on startup", "Register this copy on this computer", autorun)
 	go func() {
 		for range mAutoRun.ClickedCh {
 			if mAutoRun.Checked() {
