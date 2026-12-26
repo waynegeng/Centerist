@@ -1,6 +1,6 @@
 # Copyright (c) 2025 waynegeng
 #
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
 
 name: Centerist
 
@@ -47,11 +47,19 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: Centerist.exe
+          path: |
+            Centerist.exe
+            LICENSE
+            NOTICE
+            licenses/
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: Centerist.exe
+          files: |
+            Centerist.exe
+            LICENSE
+            NOTICE
+            licenses/*.txt
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

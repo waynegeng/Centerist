@@ -41,3 +41,9 @@ go build -ldflags "-H=windowsgui" -o Centerist.exe .
 ```
 
 Requires Go 1.17+.
+
+## Licensing
+
+[MITNC-1.0](LICENSE) (MIT + NO CLAUDE) applies to original work by waynegeng from this revision onward. Section 2 defines the excluded parties and uses. Earlier versions retain their original terms. Third-party material remains under its own terms.
+
+[RectangleWin](https://github.com/ahmetb/RectangleWin) remains under [Apache-2.0](licenses/RectangleWin-Apache-2.0.txt). Include [NOTICE](NOTICE), both licenses and the applicable third-party notices when redistributing Centerist.

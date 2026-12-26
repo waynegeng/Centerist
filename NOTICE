@@ -1,0 +1,16 @@
+Centerist
+
+Copyright (c) 2025-2026 waynegeng. Original Centerist contributions in this
+revision are distributed under MITNC-1.0 (see LICENSE). Previously released
+versions retain their original terms.
+
+Centerist incorporates code from RectangleWin by Ahmet Alp Balkan and
+contributors, https://github.com/ahmetb/RectangleWin, under Apache-2.0.
+See licenses/RectangleWin-Apache-2.0.txt. The upstream code retains its
+original license, including keymap.go, which is unchanged. No MITNC
+restrictions apply to independently used upstream material.
+
+The Centerist adaptation changes window sizing and centering, hotkey
+handling, tray controls and configuration. Modified source files carry
+individual notices. No endorsement by the upstream authors is implied.
+For Go and module attributions, see licenses/Go-dependencies.txt.

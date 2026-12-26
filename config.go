@@ -1,3 +1,6 @@
+// Copyright (c) 2025-2026 waynegeng
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
+
 package main
 
 import (

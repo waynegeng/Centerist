@@ -1,20 +1,7 @@
-// Copyright (c) 2025 waynegeng
-//
-// This program is free software: you can redistribute it and/or modify
-// it under the terms of the GNU General Public License as published by
-// the Free Software Foundation, either version 3 of the License, or
-// (at your option) any later version.
-//
-// This program is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-// GNU General Public License for more details.
-//
-// You should have received a copy of the GNU General Public License
-// along with this program. If not, see https://www.gnu.org/licenses/.
-
-// TODO make it possible to "go generate" on Windows (https://github.com/josephspurrier/goversioninfo/issues/52).
-//go:generate /bin/bash -c "go run github.com/josephspurrier/goversioninfo/cmd/goversioninfo@latest -arm -64 -icon=assets/icon.ico - <<< '{}'"
+// Copyright (c) 2025-2026 waynegeng
+// Adapted for Centerist from ahmetb/RectangleWin (Apache-2.0).
+// Modified by waynegeng. See NOTICE and licenses/RectangleWin-Apache-2.0.txt.
+// Centerist changes only: LicenseRef-MITNC-1.0 (see LICENSE).
 
 package main
 
