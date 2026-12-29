@@ -1,7 +1,7 @@
 // Copyright (c) 2025-2026 waynegeng
 // Adapted for Centerist from ahmetb/RectangleWin (Apache-2.0).
 // Modified by waynegeng. See NOTICE and licenses/RectangleWin-Apache-2.0.txt.
-// Centerist changes only: LicenseRef-MITNC-1.0 (see LICENSE).
+// Centerist changes only: MIT (see LICENSE).
 
 package main
 

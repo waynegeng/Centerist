@@ -1,5 +1,5 @@
 // Copyright (c) 2025-2026 waynegeng
-// SPDX-License-Identifier: LicenseRef-MITNC-1.0
+// SPDX-License-Identifier: MIT
 
 package main
 

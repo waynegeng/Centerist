@@ -1,7 +1,7 @@
 // Copyright (c) 2025-2026 waynegeng
 // Adapted for Centerist from ahmetb/RectangleWin (Apache-2.0).
 // Modified by waynegeng. See NOTICE and licenses/RectangleWin-Apache-2.0.txt.
-// Centerist changes only: LicenseRef-MITNC-1.0 (see LICENSE).
+// Centerist changes only: MIT (see LICENSE).
 
 // TODO make it possible to "go generate" on Windows (https://github.com/josephspurrier/goversioninfo/issues/52).
 //go:generate /bin/bash -c "go run github.com/josephspurrier/goversioninfo/cmd/goversioninfo@latest -arm -64 -icon=assets/icon.ico - <<< '{}'"
